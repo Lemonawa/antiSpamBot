@@ -74,6 +74,11 @@ class Decision:
         self.provider = PROVIDERS[config.provider]
 
     def probability(self, state: dict) -> float:
+        probability, _ = self.predict(state)
+        return probability
+
+    def predict(self, state: dict) -> tuple[float, int | None]:
+        """Return a spam probability and the input token count when reported."""
         body = self.provider.body(self.config.model, state)
         headers = self.provider.headers(self.config.api_key)
         try:
@@ -87,9 +92,16 @@ class Decision:
         if result.get("error") or result.get("errors") or result.get("success") is False:
             raise ApiError("Decision service returned an error")
         try:
+            result = self.provider.unwrap(result)
             value = self.provider.answer(result)
-            if type(value) in (int, float) and 0 <= value <= 1:
-                return float(value)
         except (KeyError, TypeError, ValueError):
-            pass
-        raise ApiError("Invalid spam probability from Decision")
+            raise ApiError("Invalid spam probability from Decision") from None
+        if type(value) not in (float, int) or not 0 <= value <= 1:
+            raise ApiError("Invalid spam probability from Decision")
+        usage = result.get("usage")
+        tokens = None
+        if isinstance(usage, dict):
+            count = usage.get("input_tokens", usage.get("total_input_tokens"))
+            if type(count) is int and count >= 0:
+                tokens = count
+        return float(value), tokens

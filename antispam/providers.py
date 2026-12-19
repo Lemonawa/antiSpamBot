@@ -51,6 +51,9 @@ class SystemOne:
     def body(self, model: str, state: dict) -> dict:
         return {"model": model, "state": state, "questions": {"spam": SPAM_QUESTION}}
 
+    def unwrap(self, result: dict) -> dict:
+        return result
+
     def answer(self, result: dict) -> float:
         answer = result["answers"]["spam"]
         if answer["type"] != "noul":
@@ -100,10 +103,10 @@ class Doubao(SystemOne):
 
 
 class Cloudflare(SystemOne):
-    def answer(self, result: dict) -> float:
+    def unwrap(self, result: dict) -> dict:
         if result["success"] is not True:
             raise ValueError
-        return super().answer(result["result"])
+        return result["result"]
 
 
 class Strands(SystemOne):

@@ -56,9 +56,9 @@ class Config:
             raise ValueError(f"Set DECISION_API_KEY for {self.provider}")
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str]) -> "Config":
-        token = env.get("TELEGRAM_BOT_TOKEN", "").strip()
-        if not token or "/" in token:
+    def from_env(cls, env: Mapping[str, str], *, require_telegram: bool = True) -> "Config":
+        token = env.get("TELEGRAM_BOT_TOKEN", "").strip() if require_telegram else ""
+        if require_telegram and (not token or "/" in token):
             raise ValueError("Set TELEGRAM_BOT_TOKEN to a BotFather token")
         action = env.get("SPAM_ACTION", cls.action).strip()
         if action not in {"log", "delete", "ban"}:
