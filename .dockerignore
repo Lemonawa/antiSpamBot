@@ -1,0 +1,4 @@
+*
+!antispam/
+!antispam/*.py
+antispam/__pycache__/
