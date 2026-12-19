@@ -15,7 +15,7 @@ docker compose logs --tail 100 bot
 
 | 日志片段 | 可以确认的情况 |
 | --- | --- |
-| `Starting provider=… model=… threshold=… action=…` | 程序已加载配置并打开数据库。每次部署后先核对这几个值。 |
+| `Starting provider=… model=… join_threshold=… message_threshold=… action=…` | 程序已打开数据库。每次部署后请核对模型、资料和消息的阈值以及处理模式。 |
 | `Review … stage=join number=0` | 机器人收到了入群通知，模型也返回了有效概率。 |
 | `Review … stage=message number=…` | 这条消息占用了一个名额，模型给出了结果。序号按群和成员分别计算。 |
 | `spam=True` | 分数达到阈值。仅记录模式到此为止。 |

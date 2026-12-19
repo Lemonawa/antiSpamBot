@@ -38,7 +38,7 @@ set -a
 set +a
 python3 -m antispam.evaluate predict examples/reviews.jsonl > scores-a.jsonl
 wc -l scores-a.jsonl
-python3 -m antispam.evaluate report scores-a.jsonl --threshold 0.98
+python3 -m antispam.evaluate report scores-a.jsonl
 ```
 
 ### Docker Compose
@@ -49,7 +49,7 @@ The image includes the eight input samples. The report command mounts the saved 
 docker compose build bot
 docker compose run --rm -T bot python -m antispam.evaluate predict examples/reviews.jsonl > scores-a.jsonl
 wc -l scores-a.jsonl
-docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot python -m antispam.evaluate report scores.jsonl --threshold 0.98
+docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot python -m antispam.evaluate report scores.jsonl
 ```
 
 A successful run produces eight lines. A failed prediction stops the command and identifies the example number. Check the exit status and line count before comparing runs. A truncated output file can still yield a plausible report.
@@ -64,19 +64,23 @@ Use UTF-8 JSON Lines with one review per nonempty line. `spam` must be a boolean
 
 For a message review, use the [message state example](screening.md) as `state`. Label the newest message. Include any previous messages explicitly, since the tool evaluates each line independently. Remove identifying data and private links before sending samples to a remote provider.
 
-Keep the same labeled input and order when comparing providers. Record the provider, model ID and date alongside each run. The prediction file stores labels, probabilities, elapsed milliseconds and available input token counts, with no sample text or model ID. Review the original line at the same position to investigate an error.
+Keep the same labeled input and order when comparing providers. Record the provider, model ID and date alongside each run. Predictions store labels, probabilities, the effective threshold, elapsed milliseconds and available input token counts. They omit sample text and model IDs. Review the original line at the same position to investigate an error.
 
 ## Read the report
 
 | Field | Interpretation |
 | --- | --- |
 | `examples` | Number of scored reviews, not the number of unique users. |
+| `threshold`, `threshold_counts` | The shared cutoff or `null` for mixed cutoffs, and the number of reviews at each cutoff. |
+| `precision`, `recall` | Share of flagged examples labeled spam, and share of labeled spam detected. A zero denominator gives `null`. |
 | `false_positives`, `false_positive_rate` | Legitimate reviews at or above the threshold, and their share of all legitimate reviews. |
 | `false_negatives`, `false_negative_rate` | Spam reviews below the threshold, and their share of all spam reviews. |
 | `median_latency_ms` | Median elapsed time per prediction, including client retries. |
 | `input_tokens`, `estimated_cost` | Reported input total and its cost at `--price-per-million`. Caching, failed attempts and extra fees are excluded. |
 
-A rate is `null` if the input contains no examples of that class. Missing usage on any line makes both the token total and cost `null`. Without `--threshold`, the command uses `SPAM_THRESHOLD` from the environment or 0.98. A report never changes the bot. To deploy a threshold, change `.env` and [restart the service](setup.md) in log mode first.
+A rate is `null` if the input contains no examples of that class. Missing usage on any line makes both the token total and cost `null`.
+
+The report uses `--threshold` first, then `SPAM_THRESHOLD` from the environment, then each prediction's saved threshold. Older rows without a threshold use 0.98. With both overrides unset, Flash in log mode replays profile checks at 0.98 and messages at 0.50. To compare 0.50 and 0.70 on messages alone, use a message-only sample and run the report twice with `--threshold`. A report never changes the bot. See [screening](screening.md) before switching modes.
 
 ---
 

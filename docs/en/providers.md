@@ -24,10 +24,11 @@ The default endpoint is `https://api.typesafe.ai/v1/systemone` and the pinned mo
 ```dotenv
 DECISION_PROVIDER=perplexity
 DECISION_API_KEY=YOUR_PERPLEXITY_KEY
-DECISION_MODEL=pplx-decider-v1.3
 ```
 
-Use `DECISION_MODEL=pplx-decider-flash-v1.3` for Flash. The default endpoint is `https://api.perplexity.ai/v1/decisions`. It accepts System One questions despite sharing a path name with OpenAI.
+The preset uses `pplx-decider-flash-v1.3` (4B) at `https://api.perplexity.ai/v1/decisions` with System One questions. It calls Perplexity's hosted API. The bot image contains no model weights.
+
+**Upgrading an existing Perplexity installation** changes the model to Flash if you left `DECISION_MODEL` unset. To keep the previous 27B model, set `DECISION_MODEL=pplx-decider-v1.3` before upgrading. To try Flash, start with `SPAM_ACTION=log` and check the startup log. An old `SPAM_THRESHOLD=0.98` still overrides the [automatic thresholds](screening.md). Remove that line and restart to use them.
 
 ## [OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)
 

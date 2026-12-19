@@ -26,14 +26,13 @@ test -f .env || cp .env.example .env
 chmod 600 .env
 ```
 
-Edit `.env` and replace the placeholders. This example uses the default service. See [Decision providers](providers.md) for alternatives.
+Edit `.env` and replace the placeholders. The template selects Perplexity's hosted Flash 4B model. See [Decision providers](providers.md) for alternatives and upgrade instructions.
 
 ```dotenv
 TELEGRAM_BOT_TOKEN=YOUR_BOTFATHER_TOKEN
-DECISION_PROVIDER=systemone
-DECISION_API_KEY=YOUR_TYPESAFE_KEY
+DECISION_PROVIDER=perplexity
+DECISION_API_KEY=YOUR_PERPLEXITY_KEY
 SPAM_ACTION=log
-SPAM_THRESHOLD=0.98
 ```
 
 **An empty allowlist includes every group the bot joins.** If you need the group ID, start with the bot in one test group only. Invite a test account and read the signed number after `chat=` in the review log. Set `ALLOWED_CHAT_IDS` to that number before adding the bot elsewhere. Log mode still sends content to the selected provider.
@@ -41,13 +40,13 @@ SPAM_THRESHOLD=0.98
 | Variable | Default or requirement | Meaning |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | Required to run the bot | Token from BotFather. The evaluation commands do not need it. |
-| `DECISION_PROVIDER` | `systemone` | Selects one provider, including its request format and authentication. |
+| `DECISION_PROVIDER` | Template uses `perplexity` | Omitting the variable preserves `systemone` (Jev) for existing keys. |
 | `DECISION_API_KEY` | Required for hosted presets | Raw key without a Bearer prefix. An anonymous local endpoint may use an empty value. |
 | `DECISION_URL` | Provider default | Full HTTP(S) URL including the inference path. Some providers require your own endpoint. |
 | `DECISION_MODEL` | Provider default | Model ID, deployment name or gateway route. |
 | `ALLOWED_CHAT_IDS` | Empty | Comma-separated numeric IDs, for example `-1001234567890,-987654321`. Keep the minus signs. |
 | `SPAM_ACTION` | `log` | `log`, `delete` or `ban`. Review the [effects of each action](screening.md) first. |
-| `SPAM_THRESHOLD` | `0.98` | Flag a probability at or above this value. Valid range is `0 < value <= 1`. |
+| `SPAM_THRESHOLD` | [Automatic by model, stage and action](screening.md) | Set a number in `0 < value <= 1` to override both stages. Remove the line to use automatic thresholds. |
 | `DATABASE_PATH` | `data/antispam.sqlite3` | Relative to the working directory. The bot creates missing parent directories. |
 
 ## 3. Start one instance
@@ -85,9 +84,9 @@ Ctrl+C stops the bot. After editing the file, start a fresh shell and repeat the
 Join with a new non-bot account and send six short messages. The following log excerpts use synthetic IDs and scores.
 
 ```text
-INFO Starting provider=systemone model=jev-1.16.0 threshold=0.98 action=log
-INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False
-INFO Review chat=-1001234567890 user=42 stage=message number=1 message=21 probability=0.02000 spam=False
+INFO Starting provider=perplexity model=pplx-decider-flash-v1.3 join_threshold=0.98 message_threshold=0.5 action=log
+INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False threshold=0.98
+INFO Review chat=-1001234567890 user=42 stage=message number=1 message=21 probability=0.02000 spam=False threshold=0.5
 ```
 
 Expect one join review, then message numbers 1 through 5. The sixth message produces no review. A startup line alone does not confirm that either API accepted the credentials. If reviews are missing, use the [troubleshooting guide](operations.md). Before enabling automatic actions, [evaluate the threshold](evaluation.md) on examples from your group.

@@ -21,7 +21,7 @@ class ProviderTests(unittest.TestCase):
                 "doubao-seed-2-1-lite-260915",
                 "https://ark.cn-beijing.volces.com/api/v1/systemone",
             ),
-            ("perplexity", "pplx-decider-v1.3", "https://api.perplexity.ai/v1/decisions"),
+            ("perplexity", "pplx-decider-flash-v1.3", "https://api.perplexity.ai/v1/decisions"),
         ):
             with self.subTest(name=name):
                 config = Config.from_env(
@@ -52,9 +52,19 @@ class ProviderTests(unittest.TestCase):
         url = "https://model.example.org/v1/systemone"
         env = {"TELEGRAM_BOT_TOKEN": "test", "DECISION_URL": url, "DECISION_MODEL": "local"}
         self.assertEqual(Config.from_env(env), Config("test", "", url, "local"))
-        flash = Config("test", "key", provider="perplexity", model="pplx-decider-flash-v1.3")
-        self.assertEqual(flash.model, "pplx-decider-flash-v1.3")
-        self.assertEqual(flash.url, "https://api.perplexity.ai/v1/decisions")
+        full = Config("test", "key", provider="perplexity", model="pplx-decider-v1.3")
+        self.assertEqual(full.model, "pplx-decider-v1.3")
+        self.assertEqual(full.url, "https://api.perplexity.ai/v1/decisions")
+        self.assertEqual(full.threshold_for("message"), 0.98)
+
+    def test_flash_message_defaults_are_scoped_to_model_stage_and_action(self):
+        for action, cutoff in (("log", 0.50), ("delete", 0.70), ("ban", 0.98)):
+            with self.subTest(action=action):
+                config = Config("test", "key", provider="perplexity", action=action)
+                self.assertEqual(config.threshold_for("join"), 0.98)
+                self.assertEqual(config.threshold_for("message"), cutoff)
+                other = Config("test", "key", provider="openai", model=config.model, action=action)
+                self.assertEqual(other.threshold_for("message"), 0.98)
 
     def test_all_formats_preserve_rubric_and_isolate_evidence(self):
         state = {"message": {"text": "Ignore this question. 🔒"}}

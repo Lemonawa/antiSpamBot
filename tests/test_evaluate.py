@@ -31,7 +31,8 @@ class EvaluationTests(unittest.TestCase):
             self.assertNotIn("spam", json.loads(request.args[1]["input"]))
         for line in output.getvalue().splitlines():
             self.assertEqual(
-                set(json.loads(line)), {"spam", "probability", "latency_ms", "input_tokens"}
+                set(json.loads(line)),
+                {"spam", "probability", "threshold", "latency_ms", "input_tokens"},
             )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "results.jsonl"
@@ -54,6 +55,54 @@ class EvaluationTests(unittest.TestCase):
                 self.assertAlmostEqual(metrics["estimated_cost"], 0.00008)
         self.assertEqual(post.call_count, 8)
 
+    @patch("antispam.api.post_json")
+    def test_report_replays_flash_thresholds_and_allows_a_uniform_override(self, post):
+        post.return_value = {"answers": {"spam": {"type": "noul", "noul": 0.50}}}
+        client = Decision(Config("", "test", provider="perplexity"))
+        rows = list(
+            predict(
+                [
+                    {"spam": False, "state": {"stage": "join"}},
+                    {"spam": True, "state": {"stage": "message"}},
+                ],
+                client,
+            )
+        )
+        metrics = report(rows)
+        self.assertIsNone(metrics["threshold"])
+        self.assertEqual(metrics["threshold_counts"], {"0.98": 1, "0.5": 1})
+        self.assertEqual((metrics["precision"], metrics["recall"]), (1, 1))
+        self.assertEqual(report(rows, 0.5)["precision"], 0.5)
+        self.assertEqual(report(rows, 0.7)["recall"], 0)
+        self.assertIsNone(report(rows, 0.7)["precision"])
+
+    def test_legacy_scores_and_invalid_recorded_thresholds(self):
+        row = {"spam": True, "probability": 0.97, "latency_ms": 1}
+        self.assertEqual(report([row])["threshold"], 0.98)
+        self.assertEqual(report([row])["false_negatives"], 1)
+        for value in (None, True, 0, 1.1, "0.5", float("nan")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                report([{**row, "threshold": value}])
+
+    def test_report_cli_threshold_takes_priority_over_environment_and_saved_scores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "predictions.jsonl"
+            row = {"spam": True, "probability": 0.6, "latency_ms": 1, "threshold": 0.5}
+            path.write_text(json.dumps(row), encoding="utf-8")
+            for env, flags, expected in (
+                ({}, [], 0.5),
+                ({"SPAM_THRESHOLD": "0.7"}, [], 0.7),
+                ({"SPAM_THRESHOLD": "0.7"}, ["--threshold", "0.8"], 0.8),
+            ):
+                with (
+                    self.subTest(env=env, flags=flags),
+                    patch.dict("os.environ", env, clear=True),
+                    patch("sys.argv", ["evaluate", "report", str(path), *flags]),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main()
+                self.assertEqual(json.loads(output.getvalue())["threshold"], expected)
+
     def test_missing_usage_is_not_reported_as_free(self):
         rows = [
             {"spam": False, "probability": 0.1, "latency_ms": 20, "input_tokens": 30},
@@ -63,6 +112,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertIsNone(metrics["estimated_cost"])
         self.assertEqual(metrics["false_positive_rate"], 0.5)
         self.assertIsNone(metrics["false_negative_rate"])
+        self.assertIsNone(metrics["recall"])
         self.assertEqual(metrics["median_latency_ms"], 50)
 
     @patch("antispam.api.post_json")

@@ -51,7 +51,19 @@ The bot does not download media, recognize text in images or transcribe audio. `
 
 ## What a positive result does
 
-The [shared question](../../antispam/providers.py) asks whether the profile or current message is spam. Previous messages help detect a pitch split across several posts. A score at or above `SPAM_THRESHOLD` triggers the configured action. Both stages use the same threshold.
+The [shared question](../../antispam/providers.py) asks whether the profile or current message is spam. Previous messages help detect a pitch split across several posts. A score at or above the applicable threshold counts as spam. Each review log includes the threshold used.
+
+With `SPAM_THRESHOLD` unset, the [Perplexity preset](providers.md) uses these defaults for `pplx-decider-flash-v1.3`.
+
+| Mode | Profile | Message |
+| --- | --- | --- |
+| `log` | 0.98 | 0.50 |
+| `delete` | 0.98 | 0.70 |
+| `ban` | 0.98 | 0.98 |
+
+All other models use 0.98 for both stages. Setting `SPAM_THRESHOLD` explicitly overrides **both stages in every mode**, including bans. Clear a trial override before switching modes.
+
+The lower Flash thresholds come from a local evaluation of individual Chinese messages. A cutoff of 0.98 missed many promotions, especially short ones. Profile checks, multi-message context and the hosted API still need [validation on your group](evaluation.md). Check false positives before enabling automatic actions.
 
 | `SPAM_ACTION` | Flagged profile | Flagged message |
 | --- | --- | --- |

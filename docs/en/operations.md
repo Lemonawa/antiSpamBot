@@ -15,7 +15,7 @@ With local Python, inspect the terminal running the bot. Look for these messages
 
 | Log entry | What it confirms |
 | --- | --- |
-| `Starting provider=… model=… threshold=… action=…` | The process loaded its settings and opened the database. Verify these values after each deployment. |
+| `Starting provider=… model=… join_threshold=… message_threshold=… action=…` | The process opened the database. Check the model, both thresholds and the action after each deployment. |
 | `Review … stage=join number=0` | The bot saw a join and received a valid model probability. |
 | `Review … stage=message number=…` | A message consumed a slot and the model answered. The number is per member and group. |
 | `spam=True` | The score reached the threshold. Log mode stops here. |

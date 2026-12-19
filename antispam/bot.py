@@ -137,8 +137,11 @@ class Bot:
         except ApiError as error:
             log.warning("Decision unavailable %s error=%s", context, error)
             return False
-        spam = probability >= self.config.threshold
-        log.info("Review %s probability=%.5f spam=%s", context, probability, spam)
+        threshold = self.config.threshold_for(stage)
+        spam = probability >= threshold
+        log.info(
+            "Review %s probability=%.5f spam=%s threshold=%g", context, probability, spam, threshold
+        )
         action = self.config.action
         if not spam or action == "log" or (action == "delete" and not current):
             return False

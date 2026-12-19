@@ -26,14 +26,13 @@ test -f .env || cp .env.example .env
 chmod 600 .env
 ```
 
-编辑 `.env`，把占位符换成实际值。示例使用默认模型，其他服务见[模型接入](providers.md)。
+编辑 `.env`，把占位符换成实际值。模板选用 Perplexity 托管的 Flash 4B 模型。其他服务和旧配置的升级方式见[模型接入](providers.md)。
 
 ```dotenv
 TELEGRAM_BOT_TOKEN=YOUR_BOTFATHER_TOKEN
-DECISION_PROVIDER=systemone
-DECISION_API_KEY=YOUR_TYPESAFE_KEY
+DECISION_PROVIDER=perplexity
+DECISION_API_KEY=YOUR_PERPLEXITY_KEY
 SPAM_ACTION=log
-SPAM_THRESHOLD=0.98
 ```
 
 **群组白名单留空时，机器人会处理它加入的所有群。** 如果不知道群 ID，先让机器人只加入一个测试群。启动后邀请测试账号入群，从检测日志的 `chat=` 后读取带负号的数字。将它填入 `ALLOWED_CHAT_IDS`，再把机器人加入其他群。仅记录模式仍会将检测内容发给模型服务。
@@ -41,13 +40,13 @@ SPAM_THRESHOLD=0.98
 | 变量 | 默认值或要求 | 用途 |
 | --- | --- | --- |
 | `TELEGRAM_BOT_TOKEN` | 运行机器人时必填 | BotFather 提供的令牌。单独评测模型时无需填写。 |
-| `DECISION_PROVIDER` | `systemone` | 选择一家服务，决定请求格式和鉴权方式。 |
+| `DECISION_PROVIDER` | 模板选用 `perplexity` | 省略此变量时继续使用 `systemone`（Jev），避免旧密钥发往其他服务。 |
 | `DECISION_API_KEY` | 托管服务必填 | 直接填密钥，不加 Bearer 前缀。允许匿名访问的本地服务可留空。 |
 | `DECISION_URL` | 由服务决定 | 包含推理路径的完整 HTTP(S) 地址。部分服务需填写专属地址。 |
 | `DECISION_MODEL` | 由服务决定 | 模型 ID、部署名或网关路由名。 |
 | `ALLOWED_CHAT_IDS` | 空 | 多个数字 ID 用英文逗号分隔，如 `-1001234567890,-987654321`。保留负号。 |
 | `SPAM_ACTION` | `log` | 可选 `log`、`delete`、`ban`。启用前请了解[各模式的实际影响](screening.md)。 |
-| `SPAM_THRESHOLD` | `0.98` | 概率大于或等于该值就命中，取值范围为 `0 < value <= 1`。 |
+| `SPAM_THRESHOLD` | [根据模型、阶段和操作自动选择](screening.md) | 填写 `0 < value <= 1` 的数字可统一覆盖两个阶段的阈值。删除这一行即可恢复自动选择。 |
 | `DATABASE_PATH` | `data/antispam.sqlite3` | 相对于运行目录的数据库路径，程序会创建缺失的父目录。 |
 
 ## 3. 选择一种启动方式
@@ -85,9 +84,9 @@ python3 -m antispam
 用新的普通成员账号入群，连续发送六条短消息。下面是使用虚构 ID 和分数的日志片段。
 
 ```text
-INFO Starting provider=systemone model=jev-1.16.0 threshold=0.98 action=log
-INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False
-INFO Review chat=-1001234567890 user=42 stage=message number=1 message=21 probability=0.02000 spam=False
+INFO Starting provider=perplexity model=pplx-decider-flash-v1.3 join_threshold=0.98 message_threshold=0.5 action=log
+INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False threshold=0.98
+INFO Review chat=-1001234567890 user=42 stage=message number=1 message=21 probability=0.02000 spam=False threshold=0.5
 ```
 
 预期有一条入群检测记录，之后依次出现第 1 至第 5 条消息的记录。第 6 条不再产生检测记录。仅看到启动日志还不能确认两个接口的凭据均有效。若缺少检测记录，请查看[运维与排错](operations.md)。启用自动处理前，建议先用本群样本[评测阈值](evaluation.md)。

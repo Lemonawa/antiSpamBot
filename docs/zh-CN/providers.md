@@ -24,10 +24,11 @@ DECISION_API_KEY=YOUR_TYPESAFE_KEY
 ```dotenv
 DECISION_PROVIDER=perplexity
 DECISION_API_KEY=YOUR_PERPLEXITY_KEY
-DECISION_MODEL=pplx-decider-v1.3
 ```
 
-切换到 Flash 时填写 `DECISION_MODEL=pplx-decider-flash-v1.3`。默认地址为 `https://api.perplexity.ai/v1/decisions`。它的路径和 OpenAI 相同，但使用 System One 提问格式。
+预设使用 `pplx-decider-flash-v1.3`（4B），以 System One 格式调用 Perplexity 托管接口 `https://api.perplexity.ai/v1/decisions`。机器人镜像不包含模型权重。
+
+**升级已有的 Perplexity 部署时**，未指定 `DECISION_MODEL` 的配置将切换到 Flash。如需保留原来的 27B 模型，升级前设置 `DECISION_MODEL=pplx-decider-v1.3`。试用 Flash 时，先设置 `SPAM_ACTION=log`，检查启动日志。旧配置中的 `SPAM_THRESHOLD=0.98` 仍会覆盖[自动阈值](screening.md)，删除该行并重启即可启用自动阈值。
 
 ## [OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)
 

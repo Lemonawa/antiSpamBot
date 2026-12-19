@@ -119,6 +119,7 @@ class Strands(SystemOne):
 
 
 JEV = SystemOne("jev-1.16.0", "https://api.typesafe.ai/v1/systemone")
+PERPLEXITY_FLASH = SystemOne("pplx-decider-flash-v1.3", "https://api.perplexity.ai/v1/decisions")
 PROVIDERS = {
     "systemone": JEV,
     "typesafe": JEV,
@@ -128,7 +129,7 @@ PROVIDERS = {
         "https://generativelanguage.googleapis.com/v1beta/decisions",
         "x-goog-api-key",
     ),
-    "perplexity": SystemOne("pplx-decider-v1.3", "https://api.perplexity.ai/v1/decisions"),
+    "perplexity": PERPLEXITY_FLASH,
     "bailian": SystemOne("decision-model"),
     "doubao": Doubao(
         "doubao-seed-2-1-lite-260915", "https://ark.cn-beijing.volces.com/api/v1/systemone"

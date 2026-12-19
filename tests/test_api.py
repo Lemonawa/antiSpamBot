@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from antispam.__main__ import poll
@@ -7,6 +8,21 @@ from antispam.config import Config
 
 
 class ConfigurationTests(unittest.TestCase):
+    def test_fresh_install_template_uses_flash_in_log_mode(self):
+        template = Path(__file__).parents[1] / ".env.example"
+        env = dict(
+            line.split("=", 1)
+            for line in template.read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#")
+        )
+        env.update(TELEGRAM_BOT_TOKEN="token", DECISION_API_KEY="key")
+        config = Config.from_env(env)
+        self.assertEqual(config.provider, "perplexity")
+        self.assertEqual(config.model, "pplx-decider-flash-v1.3")
+        self.assertEqual(config.action, "log")
+        self.assertEqual(config.threshold_for("join"), 0.98)
+        self.assertEqual(config.threshold_for("message"), 0.50)
+
     def test_defaults_do_not_expose_secrets(self):
         config = Config.from_env(
             {"TELEGRAM_BOT_TOKEN": "hidden-token", "DECISION_API_KEY": "hidden-key"}
@@ -14,6 +30,21 @@ class ConfigurationTests(unittest.TestCase):
         self.assertNotIn("hidden", repr(config))
         self.assertEqual(config.action, "log")
         self.assertEqual(config.model, "jev-1.16.0")
+        self.assertEqual(config.threshold_for("message"), 0.98)
+        self.assertEqual(config.url, "https://api.typesafe.ai/v1/systemone")
+
+    def test_explicit_threshold_overrides_both_stages_for_flash(self):
+        env = {
+            "TELEGRAM_BOT_TOKEN": "token",
+            "DECISION_API_KEY": "key",
+            "DECISION_PROVIDER": "perplexity",
+            "SPAM_THRESHOLD": "0.86",
+        }
+        for action in ("log", "delete", "ban"):
+            with self.subTest(action=action):
+                config = Config.from_env({**env, "SPAM_ACTION": action})
+                self.assertEqual(config.threshold_for("join"), 0.86)
+                self.assertEqual(config.threshold_for("message"), 0.86)
 
     def test_local_endpoint_and_chat_allowlist(self):
         config = Config.from_env(
@@ -32,6 +63,8 @@ class ConfigurationTests(unittest.TestCase):
             ("TELEGRAM_BOT_TOKEN", ""),
             ("DECISION_API_KEY", ""),
             ("SPAM_ACTION", "bann"),
+            ("SPAM_THRESHOLD", ""),
+            ("SPAM_THRESHOLD", "bad"),
             ("SPAM_THRESHOLD", "nan"),
             ("SPAM_THRESHOLD", "0"),
             ("SPAM_THRESHOLD", "1.5"),

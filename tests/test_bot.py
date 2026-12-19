@@ -274,6 +274,32 @@ class BotTests(unittest.TestCase):
         self.assertNotIn("Secret text", str(logs.output))
         self.telegram.call.assert_called_once_with("getChat", chat_id=USER["id"])
 
+    def test_flash_logs_messages_at_half_but_keeps_profile_threshold(self):
+        self.bot.config = Config("token", "key", provider="perplexity")
+        self.decision.probability.return_value = 0.50
+        with self.assertLogs("antispam.bot") as logs:
+            self.join()
+            self.send(text="Post")
+        self.assertIn("spam=False threshold=0.98", logs.output[0])
+        self.assertIn("spam=True threshold=0.5", logs.output[1])
+        self.telegram.call.assert_called_once_with("getChat", chat_id=USER["id"])
+
+    def test_flash_delete_boundary_preserves_five_message_limit(self):
+        self.bot.config = Config("token", "key", provider="perplexity", action="delete")
+        self.decision.probability.side_effect = [1, 0.699, 0.70, 0.1, 0.1, 0.1]
+        self.join()
+        for mid in range(1, 7):
+            self.send(mid=mid, text="Post")
+        self.assertEqual(len(self.reviews), 6)
+        self.assertEqual(
+            self.telegram.call.call_args_list,
+            [
+                call("getChat", chat_id=USER["id"]),
+                call("getChatMember", chat_id=CHAT, user_id=USER["id"]),
+                call("deleteMessage", chat_id=CHAT, message_id=2),
+            ],
+        )
+
     def test_delete_only_the_triggering_message_and_keep_counting(self):
         self.bot.config = replace(self.config, action="delete")
         self.decision.probability.side_effect = [1, 0.98, 0.979]

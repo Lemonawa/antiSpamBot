@@ -7,7 +7,7 @@ Telegram 群组反垃圾机器人。新成员入群时，机器人用决策模�
 ## 快速启动
 
 1. 通过 [BotFather](https://t.me/BotFather) 创建机器人，在测试群里将它设为管理员。
-2. 将 [.env.example](.env.example) 复制为 `.env`，填写 `TELEGRAM_BOT_TOKEN` 和 [TypeSafe Jev](https://docs.typesafe.ai/models) 的 `DECISION_API_KEY`，也可以[选择其他模型服务](docs/zh-CN/providers.md)。
+2. 将 [.env.example](.env.example) 复制为 `.env`，填写 `TELEGRAM_BOT_TOKEN` 和 [Perplexity Decider Flash 4B](https://docs.perplexity.ai/docs/decisions/decisions) 的 `DECISION_API_KEY`，也可以[选择其他模型服务](docs/zh-CN/providers.md)。
 3. 在项目根目录运行以下命令。
 
 ```sh

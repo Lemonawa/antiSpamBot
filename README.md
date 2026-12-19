@@ -7,7 +7,7 @@ A Telegram group bot that checks each newcomer's profile and **first five messag
 ## Quick start
 
 1. Create a bot with [BotFather](https://t.me/BotFather) and make it an administrator in a test group.
-2. Copy [.env.example](.env.example) to `.env`. Set `TELEGRAM_BOT_TOKEN` and `DECISION_API_KEY` for [TypeSafe Jev](https://docs.typesafe.ai/models), or [choose another provider](docs/en/providers.md).
+2. Copy [.env.example](.env.example) to `.env`. Set `TELEGRAM_BOT_TOKEN` and the [Perplexity Decider Flash 4B](https://docs.perplexity.ai/docs/decisions/decisions) API key in `DECISION_API_KEY`, or [choose another provider](docs/en/providers.md).
 3. Start the bot from the repository root.
 
 ```sh

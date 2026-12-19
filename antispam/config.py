@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .providers import JEV, PROVIDERS
+from .providers import JEV, PERPLEXITY_FLASH, PROVIDERS
+
+DEFAULT_THRESHOLD = 0.98
 
 
 @dataclass(frozen=True)
@@ -14,10 +16,11 @@ class Config:
     api_key: str = field(repr=False)
     url: str = ""
     model: str = ""
-    threshold: float = 0.98
+    threshold: float | None = None
     action: str = "log"
     chat_ids: frozenset[int] = frozenset()
     database: Path = Path("data/antispam.sqlite3")
+    # Keep existing keys on their original endpoint when no provider was specified.
     provider: str = "systemone"
 
     def __post_init__(self) -> None:
@@ -54,6 +57,20 @@ class Config:
         )
         if not self.api_key and not optional_key:
             raise ValueError(f"Set DECISION_API_KEY for {self.provider}")
+        if self.threshold is not None and not 0 < self.threshold <= 1:
+            raise ValueError("SPAM_THRESHOLD must be greater than 0 and at most 1")
+
+    def threshold_for(self, stage: str) -> float:
+        if self.threshold is not None:
+            return self.threshold
+        # The Flash evaluation covered individual messages only.
+        if (
+            stage == "message"
+            and self.provider == "perplexity"
+            and self.model == PERPLEXITY_FLASH.model
+        ):
+            return {"log": 0.50, "delete": 0.70}.get(self.action, DEFAULT_THRESHOLD)
+        return DEFAULT_THRESHOLD
 
     @classmethod
     def from_env(cls, env: Mapping[str, str], *, require_telegram: bool = True) -> "Config":
@@ -64,11 +81,9 @@ class Config:
         if action not in {"log", "delete", "ban"}:
             raise ValueError("SPAM_ACTION must be log, delete or ban")
         try:
-            threshold = float(env.get("SPAM_THRESHOLD", cls.threshold))
+            threshold = float(env["SPAM_THRESHOLD"]) if "SPAM_THRESHOLD" in env else None
         except ValueError:
-            threshold = 0
-        if not 0 < threshold <= 1:
-            raise ValueError("SPAM_THRESHOLD must be greater than 0 and at most 1")
+            raise ValueError("SPAM_THRESHOLD must be a number") from None
         ids = env.get("ALLOWED_CHAT_IDS", "").strip()
         try:
             chats = frozenset(map(int, ids.split(","))) if ids else frozenset()

@@ -6,11 +6,12 @@ import math
 import os
 import statistics
 import time
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .api import ApiError, Decision
-from .config import Config
+from .config import DEFAULT_THRESHOLD, Config
 
 
 def predict(records: Iterable[dict], client: Decision) -> Iterator[dict]:
@@ -26,17 +27,21 @@ def predict(records: Iterable[dict], client: Decision) -> Iterator[dict]:
         yield {
             "spam": record["spam"],
             "probability": probability,
+            "threshold": client.config.threshold_for(state["stage"]),
             "latency_ms": round((time.monotonic() - start) * 1000, 2),
             "input_tokens": tokens,
         }
 
 
-def report(records: Iterable[dict], threshold: float, price: float | None = None) -> dict:
-    if not 0 < threshold <= 1:
+def report(
+    records: Iterable[dict], threshold: float | None = None, price: float | None = None
+) -> dict:
+    if threshold is not None and not 0 < threshold <= 1:
         raise ValueError("Threshold must be greater than 0 and at most 1")
     if price is not None and (not math.isfinite(price) or price < 0):
         raise ValueError("Price must be a nonnegative finite number")
     positives = false_positives = false_negatives = 0
+    thresholds = Counter()
     times = []
     tokens = []
     for index, row in enumerate(records, 1):
@@ -46,22 +51,31 @@ def report(records: Iterable[dict], threshold: float, price: float | None = None
             raise ValueError(f"Invalid probability in prediction {index}")
         if type(ms) not in (float, int) or not math.isfinite(ms) or ms < 0:
             raise ValueError(f"Invalid latency in prediction {index}")
+        cutoff = threshold if threshold is not None else row.get("threshold", DEFAULT_THRESHOLD)
+        if type(cutoff) not in (float, int) or not 0 < cutoff <= 1:
+            raise ValueError(f"Invalid threshold in prediction {index}")
+        thresholds[float(cutoff)] += 1
         times.append(ms)
         count = row.get("input_tokens")
         if type(count) is int and count >= 0:
             tokens.append(count)
         if row["spam"]:
             positives += 1
-            false_negatives += probability < threshold
+            false_negatives += probability < cutoff
         else:
-            false_positives += probability >= threshold
+            false_positives += probability >= cutoff
     if not times:
         raise ValueError("No predictions to evaluate")
     negatives = len(times) - positives
+    true_positives = positives - false_negatives
+    flagged = true_positives + false_positives
     total = sum(tokens) if len(tokens) == len(times) else None
     return {
         "examples": len(times),
-        "threshold": threshold,
+        "threshold": next(iter(thresholds)) if len(thresholds) == 1 else None,
+        "threshold_counts": {str(value): count for value, count in thresholds.items()},
+        "precision": true_positives / flagged if flagged else None,
+        "recall": true_positives / positives if positives else None,
         "false_positives": false_positives,
         "false_negatives": false_negatives,
         "false_positive_rate": false_positives / negatives if negatives else None,
@@ -93,7 +107,10 @@ def main() -> None:
     summarize = commands.add_parser("report", help="Analyze predictions without network access")
     summarize.add_argument("file", type=Path)
     summarize.add_argument(
-        "--threshold", type=float, default=os.getenv("SPAM_THRESHOLD", Config.threshold)
+        "--threshold",
+        type=float,
+        default=os.getenv("SPAM_THRESHOLD"),
+        help="Override the saved review thresholds (legacy files default to 0.98)",
     )
     summarize.add_argument("--price-per-million", type=float, help="Price per million input tokens")
     args = parser.parse_args()
