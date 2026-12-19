@@ -50,7 +50,8 @@ def main() -> None:
     store = Store(config.database)
     try:
         log.info(
-            "Starting model=%s threshold=%g action=%s",
+            "Starting provider=%s model=%s threshold=%g action=%s",
+            config.provider,
             config.model,
             config.threshold,
             config.action,
