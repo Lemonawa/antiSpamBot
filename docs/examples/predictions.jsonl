@@ -1,0 +1,4 @@
+{"spam":true,"probability":0.99,"latency_ms":80,"input_tokens":220}
+{"spam":true,"probability":0.96,"latency_ms":90,"input_tokens":260}
+{"spam":false,"probability":0.97,"latency_ms":100,"input_tokens":280}
+{"spam":false,"probability":0.08,"latency_ms":130,"input_tokens":240}
