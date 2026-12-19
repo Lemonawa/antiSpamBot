@@ -15,7 +15,7 @@ docker compose logs --tail 100 bot
 
 | 日志片段 | 可以确认的情况 |
 | --- | --- |
-| `Starting provider=… model=… join_threshold=… message_threshold=… action=…` | 程序已打开数据库。每次部署后请核对模型、资料和消息的阈值以及处理模式。 |
+| `Starting provider=… model=… join_threshold=… message_threshold=… profile_action=… action=…` | 程序已打开数据库。每次部署后请核对模型、资料和消息的阈值以及处理模式。 |
 | `Review … stage=join number=0` | 机器人收到了入群通知，模型也返回了有效概率。 |
 | `Review … stage=message number=…` | 这条消息占用了一个名额，模型给出了结果。序号按群和成员分别计算。 |
 | `spam=True` | 分数达到阈值。仅记录模式到此为止。 |
@@ -36,7 +36,7 @@ docker compose logs --tail 100 bot
 | 缺少简介或头像 | Telegram 可能不返回简介。若想使用申请中的简介，请检查可选的邀请用户权限。当前版本的头像字段始终为空。 |
 | `Decision unavailable` 并出现 HTTP 401、403 或 404 | 检查模型密钥、工作区、区域、接口路径和模型访问权限。可以单独[用模拟样本调用模型](evaluation.md)，排除 Telegram 的影响。 |
 | `Invalid spam probability from Decision` | 检查接口是否符合选定的[服务格式](providers.md)。拒答或格式异常时跳过处罚。普通聊天补全接口无法提供预期的决策字段。 |
-| `Moderation failed` | 核对删除消息或封禁用户权限。删除失败时还要检查 [Telegram 的删除限制](https://core.telegram.org/bots/api#deletemessage)。删消息模式下，资料命中只记录分数。 |
+| `Moderation failed` | 核对删除消息或封禁用户权限。删除失败时还要检查 [Telegram 的删除限制](https://core.telegram.org/bots/api#deletemessage)。若资料命中未封禁，请单独核对 `PROFILE_ACTION`。 |
 | SQLite 无法打开或写入 | 检查挂载目录、磁盘剩余空间和权限。容器使用 UID 10001，还需要在目录中创建 SQLite 日志文件。 |
 
 ## 恢复与重试

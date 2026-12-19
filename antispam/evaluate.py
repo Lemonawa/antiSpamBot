@@ -11,7 +11,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from .api import ApiError, Decision
-from .config import DEFAULT_THRESHOLD, Config
+from .config import DEFAULT_THRESHOLD, Config, threshold_from_env
 
 
 def predict(records: Iterable[dict], client: Decision) -> Iterator[dict]:
@@ -25,6 +25,7 @@ def predict(records: Iterable[dict], client: Decision) -> Iterator[dict]:
         except ApiError as error:
             raise ValueError(f"Provider failed on example {index}: {error}") from None
         yield {
+            "stage": state["stage"],
             "spam": record["spam"],
             "probability": probability,
             "threshold": client.config.threshold_for(state["stage"]),
@@ -34,10 +35,16 @@ def predict(records: Iterable[dict], client: Decision) -> Iterator[dict]:
 
 
 def report(
-    records: Iterable[dict], threshold: float | None = None, price: float | None = None
+    records: Iterable[dict],
+    threshold: float | None = None,
+    price: float | None = None,
+    *,
+    profile_threshold: float | None = None,
+    message_threshold: float | None = None,
 ) -> dict:
-    if threshold is not None and not 0 < threshold <= 1:
-        raise ValueError("Threshold must be greater than 0 and at most 1")
+    for value in (threshold, profile_threshold, message_threshold):
+        if value is not None and not 0 < value <= 1:
+            raise ValueError("Threshold must be greater than 0 and at most 1")
     if price is not None and (not math.isfinite(price) or price < 0):
         raise ValueError("Price must be a nonnegative finite number")
     positives = false_positives = false_negatives = 0
@@ -51,7 +58,11 @@ def report(
             raise ValueError(f"Invalid probability in prediction {index}")
         if type(ms) not in (float, int) or not math.isfinite(ms) or ms < 0:
             raise ValueError(f"Invalid latency in prediction {index}")
-        cutoff = threshold if threshold is not None else row.get("threshold", DEFAULT_THRESHOLD)
+        cutoff = threshold
+        if cutoff is None:
+            cutoff = profile_threshold if row.get("stage") == "join" else message_threshold
+        if cutoff is None:
+            cutoff = row.get("threshold", DEFAULT_THRESHOLD)
         if type(cutoff) not in (float, int) or not 0 < cutoff <= 1:
             raise ValueError(f"Invalid threshold in prediction {index}")
         thresholds[float(cutoff)] += 1
@@ -109,8 +120,7 @@ def main() -> None:
     summarize.add_argument(
         "--threshold",
         type=float,
-        default=os.getenv("SPAM_THRESHOLD"),
-        help="Override the saved review thresholds (legacy files default to 0.98)",
+        help="Use a single threshold for all reviews, overriding environment and saved cutoffs",
     )
     summarize.add_argument("--price-per-million", type=float, help="Price per million input tokens")
     args = parser.parse_args()
@@ -120,11 +130,20 @@ def main() -> None:
             for row in predict(rows(args.file), client):
                 print(json.dumps(row), flush=True)
         else:
-            print(
-                json.dumps(
-                    report(rows(args.file), args.threshold, args.price_per_million), indent=2
-                )
+            message_threshold = profile_threshold = None
+            if args.threshold is None:
+                message_threshold = threshold_from_env(os.environ, "SPAM_THRESHOLD")
+                profile_threshold = threshold_from_env(os.environ, "PROFILE_THRESHOLD")
+                if profile_threshold is None and "PROFILE_ACTION" not in os.environ:
+                    profile_threshold = message_threshold
+            metrics = report(
+                rows(args.file),
+                args.threshold,
+                args.price_per_million,
+                profile_threshold=profile_threshold,
+                message_threshold=message_threshold,
             )
+            print(json.dumps(metrics, indent=2))
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

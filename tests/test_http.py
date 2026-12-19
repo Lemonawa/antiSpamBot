@@ -148,9 +148,11 @@ class HttpTests(unittest.TestCase):
                 else:
                     self.assertEqual(set(question["criteria"]), {"true", "false"})
                     state = body["state"]
-            self.assertEqual(state["profile"]["bio"], "Hello world")
             self.assertEqual(state["stage"], "message" if index else "join")
             if index:
+                self.assertNotIn("profile", state)
                 self.assertEqual(state["message"]["text"], f"Post {index - 1}")
                 self.assertEqual(len(state["previous_messages"]), index - 1)
+            else:
+                self.assertEqual(state["profile"]["bio"], "Hello world")
             self.assertNotIn("Post 5", json.dumps(body))

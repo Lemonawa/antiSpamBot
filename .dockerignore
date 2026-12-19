@@ -3,3 +3,4 @@
 !antispam/*.py
 antispam/__pycache__/
 !examples/reviews.jsonl
+!examples/profiles.jsonl

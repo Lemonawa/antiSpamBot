@@ -33,6 +33,7 @@ TELEGRAM_BOT_TOKEN=YOUR_BOTFATHER_TOKEN
 DECISION_PROVIDER=perplexity
 DECISION_API_KEY=YOUR_PERPLEXITY_KEY
 SPAM_ACTION=log
+PROFILE_ACTION=log
 ```
 
 **群组白名单留空时，机器人会处理它加入的所有群。** 如果不知道群 ID，先让机器人只加入一个测试群。启动后邀请测试账号入群，从检测日志的 `chat=` 后读取带负号的数字。将它填入 `ALLOWED_CHAT_IDS`，再把机器人加入其他群。仅记录模式仍会将检测内容发给模型服务。
@@ -45,8 +46,10 @@ SPAM_ACTION=log
 | `DECISION_URL` | 由服务决定 | 包含推理路径的完整 HTTP(S) 地址。部分服务需填写专属地址。 |
 | `DECISION_MODEL` | 由服务决定 | 模型 ID、部署名或网关路由名。 |
 | `ALLOWED_CHAT_IDS` | 空 | 多个数字 ID 用英文逗号分隔，如 `-1001234567890,-987654321`。保留负号。 |
-| `SPAM_ACTION` | `log` | 可选 `log`、`delete`、`ban`。启用前请了解[各模式的实际影响](screening.md)。 |
-| `SPAM_THRESHOLD` | [根据模型、阶段和操作自动选择](screening.md) | 填写 `0 < value <= 1` 的数字可统一覆盖两个阶段的阈值。删除这一行即可恢复自动选择。 |
+| `SPAM_ACTION` | `log` | 消息处理模式，可选 `log`、`delete`、`ban`。 |
+| `PROFILE_ACTION` | `SPAM_ACTION=ban` 时为 `ban`，其他情况为 `log` | 可单独指定 `log` 或 `ban`。**资料命中时可在首次发言前封禁成员。** 详见[检测规则](screening.md)。 |
+| `SPAM_THRESHOLD` | [自动选择](screening.md) | 可选。设置消息阈值，大于 0 且不超过 1。两项资料配置都省略时也用于入群资料。 |
+| `PROFILE_THRESHOLD` | 设置 `PROFILE_ACTION` 后自动选择 | 单独覆盖入群资料的阈值，取值范围同上。 |
 | `DATABASE_PATH` | `data/antispam.sqlite3` | 相对于运行目录的数据库路径，程序会创建缺失的父目录。 |
 
 ## 3. 选择一种启动方式
@@ -84,8 +87,8 @@ python3 -m antispam
 用新的普通成员账号入群，连续发送六条短消息。下面是使用虚构 ID 和分数的日志片段。
 
 ```text
-INFO Starting provider=perplexity model=pplx-decider-flash-v1.3 join_threshold=0.98 message_threshold=0.5 action=log
-INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False threshold=0.98
+INFO Starting provider=perplexity model=pplx-decider-flash-v1.3 join_threshold=0.9 message_threshold=0.5 profile_action=log action=log
+INFO Review chat=-1001234567890 user=42 stage=join number=0 message=None probability=0.01000 spam=False threshold=0.9
 INFO Review chat=-1001234567890 user=42 stage=message number=1 message=21 probability=0.02000 spam=False threshold=0.5
 ```
 

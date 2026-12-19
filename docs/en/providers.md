@@ -2,11 +2,11 @@
 
 [Home](../../README.md) · [简体中文](../zh-CN/providers.md)
 
-Choose **one** block below. Replace the provider settings in `.env` and keep the Telegram and moderation settings. The [adapters](../../antispam/providers.py) share one spam rubric. No sample is forwarded to a second provider if the first one fails.
+Choose **one** block below. Replace the provider settings in `.env` and keep the Telegram and moderation settings. The [adapters](../../antispam/providers.py) use separate profile and message questions. No sample is forwarded to a second provider if the first one fails.
 
 1. Remove old `DECISION_URL` and `DECISION_MODEL` overrides. A leftover URL can direct the new key and content to the wrong server. A custom URL must include the complete inference path. Use HTTPS for remote endpoints.
 2. Replace the uppercase placeholders. Supply a raw key without the Bearer prefix. Most adapters add that prefix automatically. Gemini and Microsoft use their own headers.
-3. Run the [sample evaluation](evaluation.md) with the new configuration. Restart the bot in `SPAM_ACTION=log` mode as described in [setup](setup.md). Review the new scores before enabling deletion or bans.
+3. Run the [sample evaluation](evaluation.md) with the new configuration. Restart the bot with both `SPAM_ACTION=log` and `PROFILE_ACTION=log` as described in [setup](setup.md). Review the new scores before enabling deletion or bans.
 
 **Docker networking.** Inside the container, `127.0.0.1` points to the bot container. For a separate inference server, replace the loopback address in the examples with a service name or host address reachable from the container.
 
@@ -28,7 +28,7 @@ DECISION_API_KEY=YOUR_PERPLEXITY_KEY
 
 The preset uses `pplx-decider-flash-v1.3` (4B) at `https://api.perplexity.ai/v1/decisions` with System One questions. It calls Perplexity's hosted API. The bot image contains no model weights.
 
-**Upgrading an existing Perplexity installation** changes the model to Flash if you left `DECISION_MODEL` unset. To keep the previous 27B model, set `DECISION_MODEL=pplx-decider-v1.3` before upgrading. To try Flash, start with `SPAM_ACTION=log` and check the startup log. An old `SPAM_THRESHOLD=0.98` still overrides the [automatic thresholds](screening.md). Remove that line and restart to use them.
+**Upgrading an existing Perplexity installation** changes the model to Flash if you left `DECISION_MODEL` unset. To keep the previous 27B model, set `DECISION_MODEL=pplx-decider-v1.3` before upgrading. To try Flash, set `SPAM_ACTION=log` and `PROFILE_ACTION=log` and check the startup log. An old `SPAM_THRESHOLD=0.98` still overrides the [automatic message cutoff](screening.md). Clear both threshold overrides and restart to use automatic cutoffs.
 
 ## [OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)
 

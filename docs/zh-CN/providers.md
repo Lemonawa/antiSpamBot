@@ -2,11 +2,11 @@
 
 [首页](../../README.zh-CN.md) · [English](../en/providers.md)
 
-从下面选择**一组**配置，替换 `.env` 中的模型服务设置，保留 Telegram 和群管理设置。所有[适配器](../../antispam/providers.py)使用同一套反垃圾判断标准。调用失败时，机器人不会把样本转发给其他服务。
+从下面选择**一组**配置，替换 `.env` 中的模型服务设置，保留 Telegram 和群管理设置。所有[适配器](../../antispam/providers.py)分别使用资料和消息两套判断标准。调用失败时，机器人不会把样本转发给其他服务。
 
 1. 先清除旧的 `DECISION_URL` 和 `DECISION_MODEL`。残留的地址可能让新密钥和检测内容发往错误的服务器。自定义地址要包含完整推理路径，远程服务建议使用 HTTPS。
 2. 替换大写占位符。直接填写原始密钥，省略 Bearer 前缀。多数适配器会自动添加该前缀，Gemini 和 Microsoft 各自使用专用请求头。
-3. 用新配置运行[样本评测](evaluation.md)。按[部署指南](setup.md)重启机器人，先用 `SPAM_ACTION=log` 观察分数，再决定是否开启删消息或封禁。
+3. 用新配置运行[样本评测](evaluation.md)。按[部署指南](setup.md)重启机器人，先用 `SPAM_ACTION=log` 和 `PROFILE_ACTION=log` 观察分数，再决定是否开启删消息或封禁。
 
 **Docker 网络。** 容器内的 `127.0.0.1` 指向机器人容器自身。模型服务单独运行时，请将下方示例中的回环地址替换为容器可访问的服务名或主机地址。
 
@@ -28,7 +28,7 @@ DECISION_API_KEY=YOUR_PERPLEXITY_KEY
 
 预设使用 `pplx-decider-flash-v1.3`（4B），以 System One 格式调用 Perplexity 托管接口 `https://api.perplexity.ai/v1/decisions`。机器人镜像不包含模型权重。
 
-**升级已有的 Perplexity 部署时**，未指定 `DECISION_MODEL` 的配置将切换到 Flash。如需保留原来的 27B 模型，升级前设置 `DECISION_MODEL=pplx-decider-v1.3`。试用 Flash 时，先设置 `SPAM_ACTION=log`，检查启动日志。旧配置中的 `SPAM_THRESHOLD=0.98` 仍会覆盖[自动阈值](screening.md)，删除该行并重启即可启用自动阈值。
+**升级已有的 Perplexity 部署时**，未指定 `DECISION_MODEL` 的配置将切换到 Flash。如需保留原来的 27B 模型，升级前设置 `DECISION_MODEL=pplx-decider-v1.3`。试用 Flash 时，先设置 `SPAM_ACTION=log` 和 `PROFILE_ACTION=log`，检查启动日志。旧配置中的 `SPAM_THRESHOLD=0.98` 仍会覆盖[消息的自动阈值](screening.md)，清除两个阶段的阈值覆盖项并重启即可启用自动阈值。
 
 ## [OpenAI Decisions](https://developers.openai.com/api/docs/guides/decisions)
 

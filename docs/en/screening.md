@@ -25,18 +25,13 @@ A [join request](https://core.telegram.org/bots/api#chatjoinrequest) does not st
 
 ## What reaches the model
 
-A join review includes only `stage` and `profile`. Later reviews use the sender's current name and username, any retained bio, recent excerpts from this member and the current message. Here is a synthetic example before the provider adapter formats it.
+The [profile question](../../antispam/providers.py) checks the display name (first and last name together), username and bio once on admission. **An ad in any field can trigger a profile violation before the first post.** This includes offers split across fields. A job title, company name, personal link or scam warning alone is insufficient. Later edits to the profile are outside this check.
+
+Message reviews receive the current message, its number and earlier excerpts from this sender. They omit the profile and its score. A greeting therefore gets the same input whether the bio contains an ad or a hobby. For example, the second post could look like this.
 
 ```json
 {
   "stage": "message",
-  "profile": {
-    "first_name": "Alex",
-    "last_name": null,
-    "username": "alex_example",
-    "bio": null,
-    "avatar": null
-  },
   "message_number": 2,
   "previous_messages": [
     {"kind": "text", "text": "Hello!", "forwarded": false}
@@ -51,25 +46,28 @@ The bot does not download media, recognize text in images or transcribe audio. `
 
 ## What a positive result does
 
-The [shared question](../../antispam/providers.py) asks whether the profile or current message is spam. Previous messages help detect a pitch split across several posts. A score at or above the applicable threshold counts as spam. Each review log includes the threshold used.
+Scores at or above the cutoff trigger the configured action. Profile and message checks have separate rules. **The default configuration only logs both scores.**
 
-With `SPAM_THRESHOLD` unset, the [Perplexity preset](providers.md) uses these defaults for `pplx-decider-flash-v1.3`.
-
-| Mode | Profile | Message |
+| Setting | Allowed actions | Flash 4B default cutoffs |
 | --- | --- | --- |
-| `log` | 0.98 | 0.50 |
-| `delete` | 0.98 | 0.70 |
-| `ban` | 0.98 | 0.98 |
+| `PROFILE_ACTION` | `log` or `ban` | 0.90 for logging, 0.98 for banning |
+| `SPAM_ACTION` | `log`, `delete` or `ban` | 0.50 for logging, 0.70 for deletion, 0.98 for banning |
 
-All other models use 0.98 for both stages. Setting `SPAM_THRESHOLD` explicitly overrides **both stages in every mode**, including bans. Clear a trial override before switching modes.
+- Omitting `PROFILE_ACTION` preserves the old behavior. A profile hit bans the member only when `SPAM_ACTION=ban`. Otherwise it is logged. Telegram profile text cannot be deleted by the bot.
+- An explicit `PROFILE_ACTION=ban` can ban on admission even if `SPAM_ACTION=log`. Set both actions to `log` to observe only.
+- `PROFILE_THRESHOLD` sets only the join cutoff. An explicit `PROFILE_ACTION` uses the automatic profile cutoff unless you set `PROFILE_THRESHOLD`. With both profile settings omitted, an existing `SPAM_THRESHOLD` still applies to both stages. Other models default to 0.98 for both stages.
+- `delete` [removes only the flagged message](https://core.telegram.org/bots/api#deletemessage). Screening continues until the fifth message.
 
-The lower Flash thresholds come from a local evaluation of individual Chinese messages. A cutoff of 0.98 missed many promotions, especially short ones. Profile checks, multi-message context and the hosted API still need [validation on your group](evaluation.md). Check false positives before enabling automatic actions.
+### Example policy for groups that prohibit advertising in profiles
 
-| `SPAM_ACTION` | Flagged profile | Flagged message |
-| --- | --- | --- |
-| `log` | Log the score | Log the score |
-| `delete` | Log the score | [Delete only that message](https://core.telegram.org/bots/api#deletemessage). Continue until the fifth message. |
-| `ban` | Ban the member | Ban the member |
+After [checking false positives](evaluation.md), the following configuration enables **immediate bans for flagged profiles** and deletes individual spam messages. It lowers the profile cutoff to 0.95 because short ads and promotional usernames often scored below 0.98 in local Flash tests. First try both actions in log mode with these same cutoffs on your own group.
+
+```dotenv
+PROFILE_ACTION=ban
+PROFILE_THRESHOLD=0.95
+SPAM_ACTION=delete
+SPAM_THRESHOLD=0.70
+```
 
 **Ban mode can remove the user's message history.** The bot calls [banChatMember](https://core.telegram.org/bots/api#banchatmember) with `revoke_messages=true` and no expiry. Before either destructive action, it calls `getChatMember`. If the user has left or become an administrator or owner, it skips the action and stops screening. A successful ban also ends screening. A failed action is logged and any remaining checks continue.
 
@@ -78,9 +76,11 @@ The lower Flash thresholds come from a local evaluation of individual Chinese me
 | Data | Retention in [SQLite](../../antispam/store.py) |
 | --- | --- |
 | Pending request bio | Consumed on join or cleared by cleanup after 24 hours. |
-| Active bio and context | Up to four earlier excerpts of at most 512 characters each. Cleared on completion or at the first cleanup after 24 hours from joining. |
+| Message context | Up to four earlier excerpts of at most 512 characters each. Cleared on completion or at the first cleanup after 24 hours from joining. |
 | Group ID, user ID, join time and seen message IDs | Progress survives restarts and the 24-hour context limit. An inactive member who never reaches five messages can retain a progress record until a membership change. |
-| Completed review | The bot clears the bio, excerpts and message IDs. Cleanup removes the remaining duplicate marker once the join is more than 120 seconds old. |
+| Completed review | The bot clears the excerpts and message IDs. Cleanup removes the remaining duplicate marker once the join is more than 120 seconds old. |
+
+After the join review, the bot keeps no bio in the active watch. On startup it clears cached bios from earlier versions while retaining message progress.
 
 Cleanup runs at startup and roughly once a minute between polling batches. A busy or stopped bot may clean up later. Local cleanup does not remove copies from logs, backups, SQLite journals or the provider. See [operations](operations.md) for storage and log handling.
 

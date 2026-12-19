@@ -54,6 +54,24 @@ docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot pyt
 
 A successful run produces eight lines. A failed prediction stops the command and identifies the example number. Check the exit status and line count before comparing runs. A truncated output file can still yield a plausible report.
 
+## Check profile ads separately
+
+The [16 synthetic profiles](../../examples/profiles.jsonl) pair eight ads with eight controls. They cover ads in either part of a name, offers split across the display name, promotional usernames and bios. Controls include a designer, an industry researcher and a scam warning.
+
+With the provider environment loaded, score the file once and compare the Flash logging and banning cutoffs offline.
+
+```sh
+python3 -m antispam.evaluate predict examples/profiles.jsonl > scores-profiles.jsonl
+wc -l scores-profiles.jsonl
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.90
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.95
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.98
+```
+
+For Compose, substitute the profile input and output paths in the Docker commands above. Expect 16 lines.
+
+In one local BF16 run with `pplx-decider-flash-v1.3`, the three cutoffs detected 8, 6 and 3 of the 8 ads respectively. None flagged any of the 8 controls. At 0.95 the two misses were short offers in the first or last name. Review the errors on your provider and group before enabling bans. The synthetic cases overlap with prompt development and cannot establish a production error rate.
+
 ## Prepare your own cases
 
 Use UTF-8 JSON Lines with one review per nonempty line. `spam` must be a boolean label. Only the `state` object is sent to the model.
@@ -64,7 +82,7 @@ Use UTF-8 JSON Lines with one review per nonempty line. `spam` must be a boolean
 
 For a message review, use the [message state example](screening.md) as `state`. Label the newest message. Include any previous messages explicitly, since the tool evaluates each line independently. Remove identifying data and private links before sending samples to a remote provider.
 
-Keep the same labeled input and order when comparing providers. Record the provider, model ID and date alongside each run. Predictions store labels, probabilities, the effective threshold, elapsed milliseconds and available input token counts. They omit sample text and model IDs. Review the original line at the same position to investigate an error.
+Keep the same labeled input and order when comparing providers. Record the provider, model ID and date alongside each run. Predictions store the review stage, labels, probabilities, the effective threshold, elapsed milliseconds and available input token counts. They omit sample text and model IDs. Review the original line at the same position to investigate an error.
 
 ## Read the report
 
@@ -80,7 +98,9 @@ Keep the same labeled input and order when comparing providers. Record the provi
 
 A rate is `null` if the input contains no examples of that class. Missing usage on any line makes both the token total and cost `null`.
 
-The report uses `--threshold` first, then `SPAM_THRESHOLD` from the environment, then each prediction's saved threshold. Older rows without a threshold use 0.98. With both overrides unset, Flash in log mode replays profile checks at 0.98 and messages at 0.50. To compare 0.50 and 0.70 on messages alone, use a message-only sample and run the report twice with `--threshold`. A report never changes the bot. See [screening](screening.md) before switching modes.
+For new samples, keep the profile in `join` rows only. The adapters discard a legacy `profile` field from message rows. Test name-only and username-only ads alongside job titles and scam warnings.
+
+A command-line `--threshold` sets one cutoff for every row. Otherwise, `PROFILE_THRESHOLD` applies to rows marked `stage=join`. `SPAM_THRESHOLD` applies to messages and legacy rows with no stage, and also to profiles if both profile settings are omitted. Rows without an override use their saved cutoff or 0.98 if missing. Changing an action does not recalculate saved cutoffs. See [screening](screening.md) before changing actions.
 
 ---
 

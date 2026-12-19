@@ -50,11 +50,13 @@ def main() -> None:
     store = Store(config.database)
     try:
         log.info(
-            "Starting provider=%s model=%s join_threshold=%g message_threshold=%g action=%s",
+            "Starting provider=%s model=%s join_threshold=%g message_threshold=%g "
+            "profile_action=%s action=%s",
             config.provider,
             config.model,
             config.threshold_for("join"),
             config.threshold_for("message"),
+            config.action_for("join"),
             config.action,
         )
         poll(Bot(config, store, Telegram(config.token), Decision(config)))

@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-A Telegram group bot that checks each newcomer's profile and **first five messages** with a decision model. It ignores later messages. SQLite keeps progress across restarts.
+A Telegram group bot that checks display names, usernames and bios for ads at join, then screens the **first five messages** separately. SQLite keeps progress across restarts.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose logs -f bot
 ```
 
-**The default mode only logs scores.** It still sends selected content to the model. Set `ALLOWED_CHAT_IDS` to limit screening to specific groups.
+**The default mode only logs scores.** It still sends selected content to the model. Set `ALLOWED_CHAT_IDS` to limit screening. [Profile bans and message deletion](docs/en/screening.md) can be configured independently.
 
 ## Documentation
 

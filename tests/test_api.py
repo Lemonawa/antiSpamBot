@@ -20,7 +20,8 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(config.provider, "perplexity")
         self.assertEqual(config.model, "pplx-decider-flash-v1.3")
         self.assertEqual(config.action, "log")
-        self.assertEqual(config.threshold_for("join"), 0.98)
+        self.assertEqual(config.action_for("join"), "log")
+        self.assertEqual(config.threshold_for("join"), 0.90)
         self.assertEqual(config.threshold_for("message"), 0.50)
 
     def test_defaults_do_not_expose_secrets(self):
@@ -58,11 +59,37 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(config.api_key, "")
         self.assertEqual(config.chat_ids, {-1, -2})
 
+    def test_profile_settings_only_override_join_policy(self):
+        env = {
+            "TELEGRAM_BOT_TOKEN": "token",
+            "DECISION_API_KEY": "key",
+            "DECISION_PROVIDER": "perplexity",
+            "SPAM_ACTION": "delete",
+            "PROFILE_ACTION": "ban",
+        }
+        automatic = Config.from_env(env)
+        self.assertEqual(automatic.action_for("join"), "ban")
+        self.assertEqual(automatic.threshold_for("join"), 0.98)
+        self.assertEqual(automatic.threshold_for("message"), 0.70)
+        legacy = Config.from_env({**env, "SPAM_THRESHOLD": "0.50"})
+        self.assertEqual(legacy.threshold_for("join"), 0.98)
+        self.assertEqual(legacy.threshold_for("message"), 0.50)
+        config = Config.from_env({**env, "SPAM_THRESHOLD": "0.8", "PROFILE_THRESHOLD": "0.95"})
+        self.assertEqual(config.threshold_for("join"), 0.95)
+        self.assertEqual(config.threshold_for("message"), 0.8)
+        self.assertEqual(config.action_for("message"), "delete")
+
     def test_invalid_configuration_fails_at_startup(self):
         for key, value in [
             ("TELEGRAM_BOT_TOKEN", ""),
             ("DECISION_API_KEY", ""),
             ("SPAM_ACTION", "bann"),
+            ("PROFILE_ACTION", "delete"),
+            ("PROFILE_ACTION", ""),
+            ("PROFILE_THRESHOLD", "bad"),
+            ("PROFILE_THRESHOLD", "0"),
+            ("PROFILE_THRESHOLD", "nan"),
+            ("PROFILE_THRESHOLD", "1.1"),
             ("SPAM_THRESHOLD", ""),
             ("SPAM_THRESHOLD", "bad"),
             ("SPAM_THRESHOLD", "nan"),

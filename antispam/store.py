@@ -14,7 +14,6 @@ Member = tuple[int, int]
 @dataclass
 class Watch:
     joined: int
-    bio: str | None
     ids: list[int]
     history: list[dict]
 
@@ -38,6 +37,8 @@ class Store:
                 chat INTEGER, user INTEGER, joined INTEGER NOT NULL, bio TEXT,
                 ids TEXT, history TEXT, PRIMARY KEY (chat, user)
             );
+            -- Discard bios cached by older versions without resetting message progress.
+            UPDATE watches SET bio = NULL WHERE bio IS NOT NULL;
         """)
 
     def offset(self) -> int:
@@ -76,18 +77,18 @@ class Store:
 
     def watch(self, member: Member) -> Watch | None:
         row = self.db.execute(
-            """SELECT joined, bio, ids, history FROM watches
+            """SELECT joined, ids, history FROM watches
                WHERE chat = ? AND user = ? AND ids IS NOT NULL""",
             member,
         ).fetchone()
         if row:
-            return Watch(row[0], row[1], json.loads(row[2]), json.loads(row[3]))
+            return Watch(row[0], json.loads(row[1]), json.loads(row[2]))
         return None
 
     def save(self, member: Member, watch: Watch) -> None:
         self.db.execute(
-            "UPDATE watches SET bio = ?, ids = ?, history = ? WHERE chat = ? AND user = ?",
-            (watch.bio, json.dumps(watch.ids), json.dumps(watch.history), *member),
+            "UPDATE watches SET ids = ?, history = ? WHERE chat = ? AND user = ?",
+            (json.dumps(watch.ids), json.dumps(watch.history), *member),
         )
 
     def finish(self, member: Member) -> None:
@@ -115,7 +116,6 @@ class Store:
             self.db.execute("DELETE FROM requests WHERE requested < ?", (now - DAY,))
             self.db.execute("DELETE FROM watches WHERE ids IS NULL AND joined < ?", (now - 120,))
             self.db.execute(
-                """UPDATE watches SET bio = NULL, history = '[]'
-                   WHERE joined < ? AND (bio IS NOT NULL OR history != '[]')""",
+                "UPDATE watches SET history = '[]' WHERE joined < ? AND history != '[]'",
                 (now - DAY,),
             )

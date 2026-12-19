@@ -15,7 +15,7 @@ With local Python, inspect the terminal running the bot. Look for these messages
 
 | Log entry | What it confirms |
 | --- | --- |
-| `Starting provider=… model=… join_threshold=… message_threshold=… action=…` | The process opened the database. Check the model, both thresholds and the action after each deployment. |
+| `Starting provider=… model=… join_threshold=… message_threshold=… profile_action=… action=…` | The process opened the database. Check the model, both thresholds and both actions after each deployment. |
 | `Review … stage=join number=0` | The bot saw a join and received a valid model probability. |
 | `Review … stage=message number=…` | A message consumed a slot and the model answered. The number is per member and group. |
 | `spam=True` | The score reached the threshold. Log mode stops here. |
@@ -36,7 +36,7 @@ The bot logs numeric chat, user and message IDs. It omits message bodies, bios a
 | Missing bio or avatar | Telegram can omit the bio. Check the optional Invite users permission for request fallback. Avatars always stay empty in this version. |
 | `Decision unavailable` with HTTP 401, 403 or 404 | Check the model key, workspace, region, endpoint path and model access. Run [prediction on synthetic samples](evaluation.md) to isolate the provider. |
 | `Invalid spam probability from Decision` | Check that the endpoint uses the selected [provider format](providers.md). Refusals and malformed responses skip enforcement. A chat completion endpoint cannot supply the expected decision fields. |
-| `Moderation failed` | Check Delete messages or Ban users rights. For deletion also check [Telegram's message deletion limits](https://core.telegram.org/bots/api#deletemessage). A profile hit in delete mode only logs the result. |
+| `Moderation failed` | Check Delete messages or Ban users rights. For deletion also check [Telegram's message deletion limits](https://core.telegram.org/bots/api#deletemessage). Check `PROFILE_ACTION` separately for profile bans. |
 | SQLite cannot open or write the database | Verify the mounted directory, available space and permissions. The container uses UID 10001 and needs directory access to create SQLite journal files. |
 
 ## Recovery and retries

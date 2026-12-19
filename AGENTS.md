@@ -4,7 +4,7 @@
 
 The Python package lives in `antispam/`. Start with `__main__.py` for polling and `bot.py` for membership and moderation rules. Keep evidence extraction in `evidence.py`, SQLite progress in `store.py`, HTTP transport in `api.py`, and provider-specific request and response formats in `providers.py`.
 
-`config.py` loads environment settings. `evaluate.py` scores labeled inputs from `examples/reviews.jsonl` and generates offline reports from saved predictions such as `docs/examples/predictions.jsonl`. Automated tests live in `tests/`.
+`config.py` loads environment settings. `evaluate.py` scores labeled inputs from `examples/reviews.jsonl` and `examples/profiles.jsonl` and generates offline reports from saved predictions such as `docs/examples/predictions.jsonl`. Automated tests live in `tests/`.
 
 ## Build, Test, and Development
 
@@ -28,7 +28,7 @@ Preserve one profile review and at most five message reviews per membership. Tes
 
 ## Configuration and Privacy
 
-Copy `.env.example` to `.env` for initial setup. Follow [local setup](docs/en/setup.md) to export variables for Python. Use `SPAM_ACTION=log` and restrict `ALLOWED_CHAT_IDS` to a test group. Log mode still sends evidence to the provider. Keep credentials, databases, and real member content out of Git.
+Copy `.env.example` to `.env` for initial setup. Follow [local setup](docs/en/setup.md) to export variables for Python. Set both `SPAM_ACTION=log` and `PROFILE_ACTION=log`. Restrict `ALLOWED_CHAT_IDS` to a test group. Log mode still sends evidence to the provider. Keep credentials, databases, and real member content out of Git.
 
 ## Commits and Pull Requests
 

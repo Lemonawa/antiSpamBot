@@ -6,7 +6,7 @@ import time
 from .api import UPDATES, ApiError, Decision, Telegram
 from .config import Config
 from .evidence import evidence, profile
-from .store import DAY, MESSAGE_LIMIT, Member, Store, Watch
+from .store import DAY, MESSAGE_LIMIT, Member, Store
 
 log = logging.getLogger(__name__)
 ADMINS = {"administrator", "creator"}
@@ -92,11 +92,8 @@ class Bot:
             bio = info.get("bio") or bio
         except ApiError as error:
             log.debug("Profile lookup unavailable error=%s", error)
-        watch = Watch(date, bio, [], [])
-        if self._review(member, user, watch):
+        if self._review(member, {"stage": "join", "profile": profile(user, bio)}):
             self.store.finish(member)
-        else:
-            self.store.save(member, watch)
 
     def _message(self, chat: int, message: dict) -> None:
         user = message["from"]
@@ -108,7 +105,13 @@ class Bot:
         if current is None:
             return
         watch.ids.append(message["message_id"])
-        stop = self._review(member, user, watch, current)
+        state = {
+            "stage": "message",
+            "message_number": len(watch.ids),
+            "previous_messages": watch.history.copy(),
+            "message": current,
+        }
+        stop = self._review(member, state, message["message_id"])
         if stop or len(watch.ids) >= MESSAGE_LIMIT:
             self.store.finish(member)
             return
@@ -116,22 +119,11 @@ class Bot:
             watch.history.append({**current, "text": current["text"][:512]})
         self.store.save(member, watch)
 
-    def _review(
-        self, member: Member, user: dict, watch: Watch, current: dict | None = None
-    ) -> bool:
+    def _review(self, member: Member, state: dict, message_id: int | None = None) -> bool:
         chat, user_id = member
-        stage = "message" if current else "join"
-        state = {"stage": stage, "profile": profile(user, watch.bio)}
-        if current:
-            state.update(
-                message_number=len(watch.ids),
-                previous_messages=watch.history.copy(),
-                message=current,
-            )
-        message_id = watch.ids[-1] if current else None
-        context = (
-            f"chat={chat} user={user_id} stage={stage} number={len(watch.ids)} message={message_id}"
-        )
+        stage = state["stage"]
+        number = state.get("message_number", 0)
+        context = f"chat={chat} user={user_id} stage={stage} number={number} message={message_id}"
         try:
             probability = self.decision.probability(state)
         except ApiError as error:
@@ -142,8 +134,8 @@ class Bot:
         log.info(
             "Review %s probability=%.5f spam=%s threshold=%g", context, probability, spam, threshold
         )
-        action = self.config.action
-        if not spam or action == "log" or (action == "delete" and not current):
+        action = self.config.action_for(stage)
+        if not spam or action == "log" or (action == "delete" and message_id is None):
             return False
         try:
             # Membership may have changed while the update waited in Telegram's queue.

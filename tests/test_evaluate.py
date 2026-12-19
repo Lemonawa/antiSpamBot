@@ -32,7 +32,7 @@ class EvaluationTests(unittest.TestCase):
         for line in output.getvalue().splitlines():
             self.assertEqual(
                 set(json.loads(line)),
-                {"spam", "probability", "threshold", "latency_ms", "input_tokens"},
+                {"stage", "spam", "probability", "threshold", "latency_ms", "input_tokens"},
             )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "results.jsonl"
@@ -70,7 +70,8 @@ class EvaluationTests(unittest.TestCase):
         )
         metrics = report(rows)
         self.assertIsNone(metrics["threshold"])
-        self.assertEqual(metrics["threshold_counts"], {"0.98": 1, "0.5": 1})
+        self.assertEqual(metrics["threshold_counts"], {"0.9": 1, "0.5": 1})
+        self.assertEqual([row["stage"] for row in rows], ["join", "message"])
         self.assertEqual((metrics["precision"], metrics["recall"]), (1, 1))
         self.assertEqual(report(rows, 0.5)["precision"], 0.5)
         self.assertEqual(report(rows, 0.7)["recall"], 0)
@@ -114,6 +115,31 @@ class EvaluationTests(unittest.TestCase):
         self.assertIsNone(metrics["false_negative_rate"])
         self.assertIsNone(metrics["recall"])
         self.assertEqual(metrics["median_latency_ms"], 50)
+
+    def test_cli_applies_profile_override_only_to_known_join_rows(self):
+        row = {"spam": False, "probability": 0.8, "latency_ms": 2}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "predictions.jsonl"
+            path.write_text(
+                "\n".join(
+                    json.dumps({**row, **extra})
+                    for extra in ({"stage": "join"}, {"stage": "message"}, {})
+                ),
+                encoding="utf-8",
+            )
+            for env, flags, expected in (
+                ({}, [], 3),
+                ({"PROFILE_THRESHOLD": "0.9"}, [], 2),
+                ({"PROFILE_ACTION": "ban"}, [], 2),
+                ({"PROFILE_THRESHOLD": "0.9"}, ["--threshold", "0.5"], 3),
+            ):
+                with (
+                    patch.dict("os.environ", {"SPAM_THRESHOLD": "0.6", **env}, clear=True),
+                    patch("sys.argv", ["evaluate", "report", str(path), *flags]),
+                    redirect_stdout(io.StringIO()) as output,
+                ):
+                    main()
+                self.assertEqual(json.loads(output.getvalue())["false_positives"], expected)
 
     @patch("antispam.api.post_json")
     def test_provider_failure_cannot_be_scored_as_a_negative(self, post):

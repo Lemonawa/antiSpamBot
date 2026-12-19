@@ -54,6 +54,24 @@ docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot pyt
 
 成功执行后应有八行结果。若某个样本调用失败，预测会停止并提示样本序号。比较之前请核对退出状态和行数。即使结果文件不完整，也可能生成一份看起来正常的报告。
 
+## 单独评测资料广告
+
+[16 份合成资料](../../examples/profiles.jsonl)包含 8 份广告和 8 份正常对照。广告分别出现在名、姓、拼接后的昵称、用户名和简介中。对照包括广告设计师、行业研究员和反诈提醒。
+
+加载模型服务的环境变量后，只需预测一次，就能离线比较 Flash 的记录阈值与封禁阈值。
+
+```sh
+python3 -m antispam.evaluate predict examples/profiles.jsonl > scores-profiles.jsonl
+wc -l scores-profiles.jsonl
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.90
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.95
+python3 -m antispam.evaluate report scores-profiles.jsonl --threshold 0.98
+```
+
+使用 Compose 时，替换上方 Docker 命令中的输入和输出路径即可。结果应有 16 行。
+
+本地用 BF16 版 `pplx-decider-flash-v1.3` 实测一次，以上三个阈值分别检出 8、6、3 份广告，8 份正常资料均未误判。0.95 下漏掉的两份都是名或姓里的短广告。部分合成样本也用于调整提示词，无法据此估计实际群组的误判率。开启封禁前，请用自己的模型服务和群组样本检查误判与漏判。
+
 ## 准备自己的样本
 
 使用 UTF-8 编码的 JSON Lines 文件，每个非空行代表一次检测。`spam` 必须是布尔值标签。只有 `state` 对象会发给模型。
@@ -64,7 +82,7 @@ docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot pyt
 
 检测消息时，可将[消息检测示例](screening.md)作为 `state`，标签对应最新一条消息。各行独立评测，需要的历史消息请直接放进该行。发送给远程服务前，先移除可识别个人身份的信息和私密链接。
 
-横向比较时，各模型使用同一份标注样本并保持顺序一致。建议另外记录服务商、模型 ID 和日期。结果文件保存标签、概率、实际阈值、耗时和可用的输入 Token 数，不包含样本正文或模型 ID。排查误判时，按顺序回到原始输入中查找对应样本。
+横向比较时，各模型使用同一份标注样本并保持顺序一致。建议另外记录服务商、模型 ID 和日期。结果文件保存检测阶段、标签、概率、实际阈值、耗时和可用的输入 Token 数，不包含样本正文或模型 ID。排查误判时，按顺序回到原始输入中查找对应样本。
 
 ## 解读报告
 
@@ -80,7 +98,9 @@ docker compose run --rm -T -v "$PWD/scores-a.jsonl:/app/scores.jsonl:ro" bot pyt
 
 缺少某一类样本时，对应比率为 `null`。任意一条缺少用量数据时，输入总量和估算费用都为 `null`。
 
-报告优先使用 `--threshold`，其次使用环境变量 `SPAM_THRESHOLD`，最后读取每条预测保存的阈值。缺少阈值的旧记录沿用 0.98。未设置覆盖值时，Flash 仅记录模式下的预测会按入群资料 0.98、消息 0.50 分别统计。要比较 0.50 和 0.70 对消息的影响，可准备只含消息的样本，用 `--threshold` 分别生成两份报告。报告不会修改线上配置，切换处理模式前请查看[检测规则](screening.md)。
+新样本只需在 `join` 行提供个人资料。适配器会丢弃旧消息样本中的 `profile` 字段。建议同时测试仅昵称或用户名带广告的资料，以及正常职业描述和反诈提醒。
+
+命令行 `--threshold` 会对所有记录使用同一个阈值。省略该参数时，`PROFILE_THRESHOLD` 用于标有 `stage=join` 的记录，`SPAM_THRESHOLD` 用于消息和没有阶段标记的旧记录。两项资料配置都省略时，`SPAM_THRESHOLD` 也用于资料。没有覆盖项时使用每条预测保存的阈值，缺失时采用 0.98。只改处理模式不会重新计算已保存的阈值。切换操作前，请先看[检测规则](screening.md)。
 
 ---
 
