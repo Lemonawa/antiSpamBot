@@ -1,0 +1,12 @@
+[project]
+name = "telegram-newcomer-antispam"
+version = "0.1.0"
+description = "Screen new Telegram group members with a System One decision model."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+extend-select = ["B", "I", "SIM", "UP"]
